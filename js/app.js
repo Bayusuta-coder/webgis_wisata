@@ -8,6 +8,179 @@
   "use strict";
 
   /* ======================================================================
+     BATAS WILAYAH & STATE OVERVIEW
+     ====================================================================== */
+
+  /** Zoom minimum agar marker/cluster ditampilkan. Di atas zoom ini aplikasi
+      berada pada state "overview": hanya batas kecamatan yang terlihat. */
+  const MARKER_MIN_ZOOM = 14;
+
+  /** Luar dari state overview (marker tampil) */
+  let modeLokasi = false;
+  let layerBatas = null;
+  let layerTopeng = null;
+  let labelBatas = null;
+
+  /** Luas berorientasi (shoelace) untuk memastikan arah cincin */
+  function luasTertutup(ring) {
+    let a = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      a += (ring[j][0] * ring[i][1]) - (ring[i][0] * ring[j][1]);
+    }
+    return a / 2;
+  }
+
+  /** Warna garis batas menyesuaikan peta dasar (satelit → putih) */
+  function warnaBatas() {
+    return state.baseLayer === "satelit" ? "#FFFFFF" : "#0F5F4A";
+  }
+
+  /** Bangun layer batas, topeng, dan label */
+  function inisialisasiBatas() {
+    if (typeof BATAS_ABIANSEMAL === "undefined" || !BATAS_ABIANSEMAL) return false;
+    const geo = BATAS_ABIANSEMAL;
+    const koord = geo.geometry.type === "Polygon" ? geo.geometry.coordinates : geo.geometry.coordinates.flat();
+
+    /* Cincin dunia (untuk topeng) */
+    const dunia = [[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]];
+
+    /* Agar lubang topeng tampil pada aturan winding, arah cincin batas
+       dibalik bila searah dengan cincin dunia. */
+    const rings = koord.map(function (r) { return r.slice(); });
+    if (rings.length && Math.sign(luasTertutup(rings[0])) === Math.sign(luasTertutup(dunia))) {
+      rings[0] = rings[0].slice().reverse();
+    }
+
+    layerBatas = L.geoJSON(geo, {
+      style: function () {
+        return {
+          color: warnaBatas(),
+          weight: 2.5,
+          fillColor: warnaBatas(),
+          fillOpacity: 0.12,
+          interactive: true
+        };
+      },
+      onEachFeature: function (f, layer) {
+        layer.on("click", function (e) {
+          /* Klik di dalam wilayah pada state overview = zoom ke lokasi */
+          if (!modeLokasi) {
+            map.flyTo(e.latlng, MARKER_MIN_ZOOM, { duration: 0.8, easeLinearity: 0.25 });
+          }
+        });
+      }
+    });
+
+    /* Topeng: dunia dikurangi batas kecamatan (area luar diredupkan) */
+    layerTopeng = L.polygon([dunia].concat(rings), {
+      stroke: false,
+      fillColor: "#FFFFFF",
+      fillOpacity: 0.55,
+      interactive: false,
+      className: "topeng-batas"
+    });
+
+    /* Label di tengah wilayah */
+    const tengah = L.geoJSON(geo).getBounds().getCenter();
+    labelBatas = L.marker(tengah, {
+      interactive: false,
+      keyboard: false,
+      icon: L.divIcon({
+        className: "label-batas",
+        html: "<span>" + esc(geo.properties && geo.properties.name ? geo.properties.name : "Kecamatan Abiansemal") + "</span>",
+        iconSize: [0, 0]
+      })
+    });
+
+    return true;
+  }
+
+  /** Tampilkan / sembunyikan batas, topeng, dan label */
+  function tampilkanBatas(tampil) {
+    if (!layerBatas) return;
+    [layerBatas, layerTopeng, labelBatas].forEach(function (layer) {
+      if (!layer) return;
+      const ada = map.hasLayer(layer);
+      if (tampil && !ada) layer.addTo(map);
+      if (!tampil && ada) layer.remove();
+    });
+    if (layerBatas) {
+      layerBatas.setStyle({
+        color: warnaBatas(),
+        fillColor: warnaBatas()
+      });
+    }
+  }
+
+  /**
+   * Tampilkan / sembunyikan marker, cluster, dan buffer.
+   * Grup cluster tetap menempel di peta (tidak dilepas) agar tidak memicu
+   * bug siklus add/remove pada Leaflet.markercluster; yang dikosongkan adalah
+   * isi grupnya.
+   */
+  function tampilkanLokasi(tampil) {
+    if (tampil) return;
+    clusterWisata.clearLayers();
+    clusterAkomodasi.clearLayers();
+    circlesBuffer.forEach(function (c) { c.remove(); });
+    circlesBuffer.clear();
+    circlesFading.forEach(function (c) { c.remove(); });
+    circlesFading = [];
+  }
+
+  /** Sinkronkan tampilan dengan state overview / lokasi */
+  function perbaruiTampilanOverview() {
+    const tampil = map.getZoom() >= MARKER_MIN_ZOOM;
+    if (tampil === modeLokasi) return;
+    modeLokasi = tampil;
+
+    if (tampil) {
+      /* Marker muncul dengan animasi (stagger 30 ms pada tiap pin) */
+      tampilkanLokasi(true);
+      tampilkanBatas(false);
+      if (el.hintCard) el.hintCard.classList.add("is-hide");
+    } else {
+      /* Kembali ke overview: sembunyikan marker, tampilkan batas & petunjuk */
+      tampilkanLokasi(false);
+      tampilkanBatas(true);
+      if (el.hintCard) el.hintCard.classList.remove("is-hide");
+      /* Statistik & filter tetap bekerja although marker belum tampil */
+    }
+    segarkanSemua(true);
+  }
+
+  /** Tampilan awal: seluruh batas kecamatan */
+  function tampilanOverview() {
+    if (!layerBatas) {
+      /* Tanpa data batas: langsung tampilkan semua lokasi */
+      modeLokasi = true;
+      tampilkanLokasi(true);
+      return;
+    }
+    const b = layerBatas.getBounds();
+    const kiriPanel = isMobile() ? 16 : 420;
+    map.fitBounds(b, {
+      paddingTopLeft: [kiriPanel, 40],
+      paddingBottomRight: [40, 120],
+      maxZoom: MARKER_MIN_ZOOM - 1,
+      animate: false
+    });
+    /* Batasi pan: area sekitar kecamatan dengan margin ~15 km */
+    const tengahLat = b.getCenter().lat;
+    const mLat = 15 / 111;
+    const mLng = 15 / (111 * Math.cos((tengahLat * Math.PI) / 180));
+    map.setMaxBounds(L.latLngBounds(
+      L.latLng(b.getSouth() - mLat, b.getWest() - mLng),
+      L.latLng(b.getNorth() + mLat, b.getEast() + mLng)
+    ));
+    map.setMinZoom(10);
+    modeLokasi = false;
+    tampilkanLokasi(false);
+    tampilkanBatas(true);
+    if (el.hintCard) el.hintCard.classList.remove("is-hide");
+  }
+
+  /* ======================================================================
      1. KONSTANTA & KONEKTOR
      ====================================================================== */
 
@@ -71,6 +244,8 @@
     legendBody: document.getElementById("legendBody"),
     legendToggle: document.getElementById("legendToggle"),
     basemap: document.getElementById("basemap"),
+    hintCard: document.getElementById("hintCard"),
+    showAllBtn: document.getElementById("showAllBtn"),
     zoomIn: document.getElementById("zoomIn"),
     zoomOut: document.getElementById("zoomOut"),
     resetView: document.getElementById("resetView"),
@@ -89,6 +264,7 @@
     bufferTarget: "all",
     activeId: null,
     selectedId: null,
+    galeri: new Map(), /* id lokasi -> indeks foto yang sedang tampil */
     sheet: "half"
   };
 
@@ -260,6 +436,11 @@
       btn.setAttribute("aria-pressed", on ? "true" : "false");
     });
 
+    /* Garis batas menyesuaikan peta dasar (putih pada citra satelit) */
+    if (layerBatas) {
+      layerBatas.setStyle({ color: warnaBatas(), fillColor: warnaBatas() });
+    }
+
     if (!senyap) {
       const nama = jenis === "terang" ? "Terang" : jenis === "jalan" ? "Jalan" : "Satelit";
       toast("Peta dasar: " + nama);
@@ -370,22 +551,24 @@
   function opsiPopup() {
     if (!isMobile()) {
       return {
-        minWidth: 260,
-        maxWidth: 280,
+        minWidth: 300,
+        maxWidth: 320,
         autoPan: true,
         autoPanPaddingTopLeft: [420, 90],
         autoPanPaddingBottomRight: [90, 90],
         keepInView: false
       };
     }
-    /* Mobile: ruang bawah mengikuti tinggi sheet agar popup tidak tertutup. */
-    let bawah = 260;
+    /* Mobile: ruang bawah mengikuti tinggi sheet agar popup tidak tertutup.
+       Bila sheet ditutup (popup foto dibuka), ruang bawah dikecilkan agar
+       foto popup tetap muas utuh di layar. */
+    let bawah = sheetTerbuka() ? 260 : 20;
     if (sheetTerbuka()) {
       bawah = Math.max(bawah, Math.round(el.panel.getBoundingClientRect().height) + 16);
     }
     return {
-      minWidth: 260,
-      maxWidth: 280,
+      minWidth: 300,
+      maxWidth: 320,
       autoPan: true,
       autoPanPaddingTopLeft: [20, 80],
       autoPanPaddingBottomRight: [20, bawah],
@@ -398,7 +581,14 @@
     const opsi = opsiPopup();
     [regWisata, regAkomodasi].forEach(function (reg) {
       reg.forEach(function (rec) {
-        if (rec.marker.getPopup()) rec.marker.setPopupOptions(opsi);
+        const p = rec.marker.getPopup();
+        if (!p) return;
+        p.options.minWidth = opsi.minWidth;
+        p.options.maxWidth = opsi.maxWidth;
+        p.options.autoPan = opsi.autoPan;
+        p.options.autoPanPaddingTopLeft = opsi.autoPanPaddingTopLeft;
+        p.options.autoPanPaddingBottomRight = opsi.autoPanPaddingBottomRight;
+        if (p.update) p.update();
       });
     });
   }
@@ -446,12 +636,193 @@
     return "<dt>" + esc(label) + "</dt><dd>" + esc(nilai) + "</dd>";
   }
 
-  /** Badge kategori: pill lembut dengan warna kategori */
-  function badgeKategori(warna, teks) {
+
+  /**
+   * Area foto pada popup: galeri (bisa digeser) atau placeholder.
+   * Badge kategori/jenis diletakkan menimpa pojok kiri atas foto.
+   */
+  function fotoAreaHTML(data, badgeTeks, badgeWarna) {
+    const foto = data.foto || [];
+    const badge = '<span class="foto__badge" style="color:' + badgeWarna + '">' + esc(badgeTeks) + "</span>";
+
+    if (!foto.length) {
+      return (
+        '<div class="foto">' +
+        '<div class="foto__placeholder">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>' +
+        "<span>Foto belum tersedia</span>" +
+        "</div>" + badge +
+        "</div>"
+      );
+    }
+
+    const idx = state.galeri.get(data.id) || 0;
+    let slide = "";
+    foto.forEach(function (src) {
+      slide +=
+        '<div class="foto__slide"><img src="' + esc(src) + '" alt="Foto ' + esc(data.nama) +
+        '" loading="lazy" data-foto-img="1"></div>';
+    });
+    let dots = "";
+    let nav = "";
+    if (foto.length > 1) {
+      dots = '<div class="foto__dots">';
+      foto.forEach(function (src, i) {
+        dots += '<span class="foto__dot' + (i === idx ? " is-active" : "") + '" data-galeri-dot="' + i + '"></span>';
+      });
+      dots += "</div>";
+      nav =
+        '<button class="foto__nav foto__nav--prev" type="button" data-galeri-prev aria-label="Foto sebelumnya">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
+        '<button class="foto__nav foto__nav--next" type="button" data-galeri-next aria-label="Foto berikutnya">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>';
+    }
+
     return (
-      '<span class="popup__badge" style="background:color-mix(in srgb, ' + warna +
-      ' 14%, #FFFFFF);color:' + warna + '">' + esc(teks) + "</span>"
+      '<div class="foto">' +
+      '<div class="foto__stage" data-galeri="' + esc(data.id) + '" data-index="' + idx + '">' +
+      '<div class="foto__track" style="transform:translateX(-' + idx * 100 + '%)">' + slide + "</div>" +
+      nav + dots +
+      "</div>" + badge +
+      "</div>"
     );
+  }
+
+  /** Path thumbnail untuk daftar & hasil pencarian (null bila tanpa foto) */
+  function thumbFoto(data) {
+    const foto = (data && data.foto) || [];
+    if (!foto.length) return null;
+    return foto[0].replace(/\.jpg$/, "-thumb.jpg");
+  }
+
+  /** Markup thumbnail untuk daftar & hasil pencarian (atau placeholder) */
+  function thumbHTML(data, kelas) {
+    const t = thumbFoto(data);
+    const isi = t
+      ? '<img src="' + esc(t) + '" alt="" loading="lazy">'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+    return '<span class="' + kelas + '">' + isi + "</span>";
+  }
+
+  /** Siapkan galeri saat popup dibuka (posisi, titik, fade-in) */
+  function initGaleri(elPop) {
+    const g = elPop.querySelector("[data-galeri]");
+    if (!g) return;
+    const id = g.getAttribute("data-galeri");
+    const idx = state.galeri.get(id) || 0;
+    const track = g.querySelector(".foto__track");
+    if (track) track.style.transform = "translateX(-" + idx * 100 + "%)";
+    g.querySelectorAll(".foto__dot").forEach(function (d, i) {
+      d.classList.toggle("is-active", i === idx);
+    });
+    g.querySelectorAll("img[data-foto-img]").forEach(function (img) {
+      if (img.complete && img.naturalWidth > 0) {
+        img.classList.add("is-siap");
+      } else {
+        img.addEventListener("load", function () {
+          img.classList.add("is-siap");
+          perbaruiUkuranPopup(g);
+        });
+        img.addEventListener("error", function () {
+          const s = img.closest(".foto__slide");
+          if (s) s.classList.add("is-gagal");
+          perbaruiUkuranPopup(g);
+        });
+      }
+    });
+  }
+
+  /** Indeks foto yang sedang tampil pada sebuah galeri */
+  function saatIni(g) {
+    const i = parseInt(g.getAttribute("data-index"), 10);
+    return isNaN(i) ? 0 : i;
+  }
+
+  /** Geser galeri ke indeks tertentu (transisi halus 250 ms) */
+  function geserGaleri(g, baru) {
+    if (!g) return;
+    const total = g.querySelectorAll(".foto__slide").length;
+    if (!total) return;
+    baru = ((baru % total) + total) % total;
+    const id = g.getAttribute("data-galeri");
+    state.galeri.set(id, baru);
+    g.setAttribute("data-index", String(baru));
+    const track = g.querySelector(".foto__track");
+    if (track) track.style.transform = "translateX(-" + baru * 100 + "%)";
+    g.querySelectorAll(".foto__dot").forEach(function (d, i) {
+      d.classList.toggle("is-active", i === baru);
+    });
+  }
+
+  /** Panggil popup.update() agar posisi & autoPan tetap benar setelah foto dimuat */
+  function perbaruiUkuranPopup(g) {
+    const popup = g && g.closest(".leaflet-popup");
+    if (!popup) return;
+    const instance = popup._leaflet_popup;
+    if (instance && instance.update) instance.update();
+  }
+
+  /** Buka lightbox layar penuh */
+  function bukaLightbox(id, index) {
+    const rec = regWisata.get(id) || regAkomodasi.get(id);
+    if (!rec || !rec.data.foto || !rec.data.foto.length) return;
+    const data = rec.data;
+    let lb = document.getElementById("lightbox");
+    if (!lb) {
+      lb = document.createElement("div");
+      lb.id = "lightbox";
+      lb.className = "lightbox";
+      lb.setAttribute("role", "dialog");
+      lb.setAttribute("aria-modal", "true");
+      document.body.appendChild(lb);
+    }
+    let idx = typeof index === "number" ? index : (state.galeri.get(id) || 0);
+    const total = data.foto.length;
+
+    function render() {
+      idx = ((idx % total) + total) % total;
+      state.galeri.set(id, idx);
+      lb.innerHTML =
+        '<button class="lightbox__btn lightbox__close" type="button" data-lb-tutup aria-label="Tutup">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>' +
+        (total > 1
+          ? '<button class="lightbox__btn lightbox__prev" type="button" data-lb-prev aria-label="Foto sebelumnya">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>' +
+            '<button class="lightbox__btn lightbox__next" type="button" data-lb-next aria-label="Foto berikutnya">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>'
+          : "") +
+        '<img class="lightbox__img" src="' + esc(data.foto[idx]) + '" alt="Foto ' + esc(data.nama) + '">' +
+        '<div class="lightbox__cap">' + esc(data.nama) +
+        (total > 1 ? "<small>Foto " + (idx + 1) + " dari " + total + "</small>" : "") +
+        "</div>";
+    }
+    render();
+
+    lb.onclick = function (e) {
+      if (e.target === lb || e.target.closest("[data-lb-tutup]")) { tutupLightbox(); return; }
+      if (e.target.closest("[data-lb-prev]")) { idx--; render(); return; }
+      if (e.target.closest("[data-lb-next]")) { idx++; render(); return; }
+    };
+    lb.hidden = false;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyLightbox);
+    function onKeyLightbox(e) {
+      if (e.key === "Escape") tutupLightbox();
+      else if (e.key === "ArrowLeft") { idx--; render(); }
+      else if (e.key === "ArrowRight") { idx++; render(); }
+    }
+    lb.dataset.lbId = id;
+  }
+
+  /** Tutup lightbox */
+  function tutupLightbox() {
+    const lb = document.getElementById("lightbox");
+    if (!lb) return;
+    lb.hidden = true;
+    lb.innerHTML = "";
+    document.body.style.overflow = "";
   }
 
   function popupWisata(o, analisis) {
@@ -462,7 +833,8 @@
 
     return (
       '<div class="popup">' +
-      '<div class="popup__head">' + badgeKategori(meta.warna, o.kategori) + "</div>" +
+      fotoAreaHTML(o, o.kategori, meta.warna) +
+      '<div class="popup__isi">' +
       '<div class="popup__title">' + esc(o.nama) + "</div>" +
       '<dl class="popup__list">' +
       barisPopup("ID", o.id) +
@@ -477,7 +849,7 @@
       '<a class="btn btn--primary" target="_blank" rel="noopener noreferrer" ' +
       'href="https://www.google.com/maps?q=' + o.lat + "," + o.lng + '">' +
       '<span class="lbl-long">Google Maps</span><span class="lbl-short">Google Maps</span></a>' +
-      "</div></div>"
+      "</div></div></div>"
     );
   }
 
@@ -497,7 +869,8 @@
 
     return (
       '<div class="popup">' +
-      '<div class="popup__head">' + badgeKategori("#2563EB", meta.singkat || "AKM") + "</div>" +
+      fotoAreaHTML(a, meta.singkat || "AKM", "#2563EB") +
+      '<div class="popup__isi">' +
       '<div class="popup__title">' + esc(a.nama) + "</div>" +
       '<dl class="popup__list">' + isi + "</dl>" +
       '<div class="popup__actions">' +
@@ -506,7 +879,7 @@
       '<a class="btn btn--primary" target="_blank" rel="noopener noreferrer" ' +
       'href="https://www.google.com/maps?q=' + a.lat + "," + a.lng + '">' +
       '<span class="lbl-long">Google Maps</span><span class="lbl-short">Google Maps</span></a>' +
-      "</div></div>"
+      "</div></div></div>"
     );
   }
 
@@ -628,6 +1001,13 @@
   function gambarBuffer(analisis, cepat) {
     const durasi = cepat ? 140 : 340;
 
+    /* Buffer hanya digambar ketika marker tampil (bukan pada state overview) */
+    if (!modeLokasi) {
+      circlesBuffer.forEach(function (c) { c.remove(); });
+      circlesBuffer.clear();
+      return;
+    }
+
     /* Lingkaran yang tidak lagi dipakai */
     circlesBuffer.forEach(function (circle, id) {
       if (!analisis.targets.some(function (t) { return t.id === id; })) {
@@ -699,7 +1079,14 @@
      8. TAMPILAN PETA
      ====================================================================== */
 
+  /** Tambah/hapus marker sesuai filter (grup cluster tetap di peta) */
   function terapkanVisibilitas() {
+    /* Pada state overview grup cluster dikosongkan: hanya batas yang tampil */
+    if (!modeLokasi) {
+      clusterWisata.clearLayers();
+      clusterAkomodasi.clearLayers();
+      return;
+    }
     objekWisata.forEach(function (o) {
       const rec = regWisata.get(o.id);
       if (!rec) return;
@@ -814,6 +1201,13 @@
         "</div>";
     }
 
+    /* Batas wilayah */
+    if (BATAS_ABIANSEMAL) {
+      html += '<div class="legend__group"><span class="legend__label">Wilayah</span>' +
+        '<div class="legend__row"><span class="legend__swatch-batas"></span><span>Batas Kecamatan Abiansemal</span></div>' +
+        "</div>";
+    }
+
     el.legendBody.innerHTML = html;
   }
 
@@ -834,10 +1228,9 @@
     if (w.length) {
       html += '<div class="loclist">';
       w.forEach(function (o) {
-        const meta = metaKategori.get(o.kategori) || { warna: "#2E9B5F" };
         html +=
           '<button class="locrow" type="button" data-lokasi="' + esc(o.id) + '" style="animation-delay:' + (i++ * 24) + 'ms">' +
-          '<span class="locrow__dot" style="background:' + meta.warna + '"></span>' +
+          thumbHTML(o, "locrow__thumb") +
           '<span class="locrow__body">' +
           '<span class="locrow__name">' + esc(o.nama) + "</span>" +
           '<span class="locrow__meta">' + esc(o.kategori) + " &middot; " + esc(o.wilayah) + "</span>" +
@@ -852,7 +1245,7 @@
       a.forEach(function (x) {
         html +=
           '<button class="locrow" type="button" data-lokasi="' + esc(x.id) + '" style="animation-delay:' + (i++ * 24) + 'ms">' +
-          '<span class="locrow__dot locrow__dot--sq" style="background:#2563EB"></span>' +
+          thumbHTML(x, "locrow__thumb") +
           '<span class="locrow__body">' +
           '<span class="locrow__name">' + esc(x.nama) + "</span>" +
           '<span class="locrow__meta">' + esc(x.jenis) + " &middot; " + esc(x.wilayah) + "</span>" +
@@ -1007,10 +1400,9 @@
     if (w.length) {
       html += '<div class="searchresults__group">Objek wisata (' + w.length + ")</div>";
       w.forEach(function (o) {
-        const meta = metaKategori.get(o.kategori) || { warna: "#2E9B5F" };
         html +=
           '<button class="searchresults__item" type="button" role="option" data-lokasi="' + esc(o.id) + '" style="animation-delay:' + (i++ * 24) + 'ms">' +
-          '<span class="searchresults__dot" style="background:' + meta.warna + '"></span>' +
+          thumbHTML(o, "searchresults__thumb") +
           '<span class="searchresults__text">' +
           '<span class="searchresults__name">' + esc(o.nama) + "</span>" +
           '<span class="searchresults__meta">' + esc(o.kategori) + " &middot; " + esc(o.wilayah) + "</span>" +
@@ -1022,7 +1414,7 @@
       a.forEach(function (x) {
         html +=
           '<button class="searchresults__item" type="button" role="option" data-lokasi="' + esc(x.id) + '" style="animation-delay:' + (i++ * 24) + 'ms">' +
-          '<span class="searchresults__dot searchresults__dot--sq" style="background:#2563EB"></span>' +
+          thumbHTML(x, "searchresults__thumb") +
           '<span class="searchresults__text">' +
           '<span class="searchresults__name">' + esc(x.nama) + "</span>" +
           '<span class="searchresults__meta">' + esc(x.jenis) + " &middot; " + esc(x.wilayah) + "</span>" +
@@ -1084,7 +1476,8 @@
     map.once("moveend", bukaPopup);
     window.setTimeout(bukaPopup, 1300);
 
-    if (isMobile()) setSheet("half");
+    /* Di mobile, sheet ditutup agar peta & foto popup tampil penuh */
+    if (isMobile()) setSheet("closed");
   }
 
   /**
@@ -1200,6 +1593,8 @@
     el.panel.classList.toggle("sheet-half", pos === "half");
     el.panel.classList.toggle("sheet-full", pos === "full");
     if (el.sheetFab) el.sheetFab.style.display = pos === "closed" ? "grid" : "none";
+    /* Kartu petunjuk mengikuti tinggi sheet (mobile) */
+    if (el.hintCard) el.hintCard.classList.toggle("is-sheet-closed", pos === "closed");
     /* Padding autoPan mengikuti tinggi sheet terbaru */
     window.setTimeout(function () {
       perbaruiOpsiPopup();
@@ -1415,14 +1810,73 @@
     el.collapsePanel.addEventListener("click", togglePanel);
     el.reopenPanel.addEventListener("click", togglePanel);
 
+    /* --- State overview: zoom menentukan batas atau marker --- */
+    map.on("zoomend", function () {
+      perbaruiTampilanOverview();
+    });
+
+    /* --- Tombol "Tampilkan semua lokasi" --- */
+    if (el.showAllBtn) {
+      el.showAllBtn.addEventListener("click", function () {
+        if (layerBatas) {
+          map.flyToBounds(layerBatas.getBounds(), {
+            paddingTopLeft: [isMobile() ? 16 : 420, 40],
+            paddingBottomRight: [40, 120],
+            maxZoom: MARKER_MIN_ZOOM,
+            duration: 0.8
+          });
+        } else {
+          map.flyTo([-8.49, 115.21], MARKER_MIN_ZOOM, { duration: 0.8 });
+        }
+      });
+    }
+
     /* --- Popup: rapikan tombol bila ruang tidak cukup --- */
     map.on("popupopen", function (e) {
       const elPop = e.popup && e.popup.getElement();
-      if (elPop) rapikanTombolPopup(elPop);
-      window.setTimeout(function () {
+      if (elPop) {
+        rapikanTombolPopup(elPop);
+        initGaleri(elPop);
+      }
+      const perbaiki = function () {
         if (e.popup && e.popup._source) sesuaikanPopup(e.popup._source);
-      }, 40);
+      };
+      if (isMobile() && sheetTerbuka()) {
+        /* Tutup bottom sheet agar foto popup tampil penuh */
+        setSheet("closed");
+        window.setTimeout(function () { perbaruiOpsiPopup(); perbaiki(); }, 260);
+      } else {
+        window.setTimeout(perbaiki, 40);
+      }
     });
+
+    /* --- Galeri foto: panah, titik, klik foto (lightbox), geser (swipe) --- */
+    el.map.addEventListener("click", function (e) {
+      const g = e.target.closest("[data-galeri]");
+      if (!g) return;
+      if (e.target.closest("[data-galeri-prev]")) { geserGaleri(g, saatIni(g) - 1); return; }
+      if (e.target.closest("[data-galeri-next]")) { geserGaleri(g, saatIni(g) + 1); return; }
+      const dot = e.target.closest("[data-galeri-dot]");
+      if (dot) { geserGaleri(g, parseInt(dot.getAttribute("data-galeri-dot"), 10)); return; }
+      if (e.target.matches("img[data-foto-img]")) {
+        bukaLightbox(g.getAttribute("data-galeri"), saatIni(g));
+      }
+    });
+
+    /* Geser foto dengan sentuh (mobile) */
+    let sentuhX = null;
+    el.map.addEventListener("touchstart", function (e) {
+      const g = e.target.closest("[data-galeri]");
+      if (g && e.touches.length === 1) sentuhX = e.touches[0].clientX;
+    }, { passive: true });
+    el.map.addEventListener("touchend", function (e) {
+      if (sentuhX === null) return;
+      const g = e.target.closest("[data-galeri]");
+      const dx = e.changedTouches[0].clientX - sentuhX;
+      sentuhX = null;
+      if (!g) return;
+      if (Math.abs(dx) > 45) geserGaleri(g, saatIni(g) + (dx < 0 ? 1 : -1));
+    }, { passive: true });
 
     /* --- Bottom sheet --- */
     initSheet();
@@ -1499,6 +1953,16 @@
   }
 
   function resetTampilan() {
+    /* Reset = kembali ke state overview (batas kecamatan) */
+    if (layerBatas) {
+      state.activeId = null;
+      state.selectedId = null;
+      segarkanSemua();
+      tandaiAktif(null);
+      tampilanOverview();
+      toast("Tampilan dikembalikan ke batas kecamatan");
+      return;
+    }
     const titik = objekWisata.concat(akomodasi).map(function (d) { return [d.lat, d.lng]; });
     map.flyToBounds(L.latLngBounds(titik), { padding: [80, 80], duration: 0.9, maxZoom: 15 });
     state.activeId = null;
@@ -1528,6 +1992,12 @@
     }).join("");
     document.getElementById("aboutKuliah").textContent =
       INFO_PROYEK.mataKuliah + " · " + INFO_PROYEK.prodi + " · " + INFO_PROYEK.universitas;
+    if (INFO_PROYEK.sumberBatas) {
+      const p = document.createElement("p");
+      p.className = "hint";
+      p.textContent = INFO_PROYEK.sumberBatas;
+      document.getElementById("aboutKuliah").parentNode.appendChild(p);
+    }
   }
 
   /* ======================================================================
@@ -1557,9 +2027,15 @@
     isiTentang();
     initEvent();
 
-    /* Tampilan awal: seluruh titik */
-    const titik = objekWisata.concat(akomodasi).map(function (d) { return [d.lat, d.lng]; });
-    map.fitBounds(L.latLngBounds(titik), { padding: [80, 80] });
+    /* Batas wilayah & tampilan awal (state overview) */
+    const adaBatas = inisialisasiBatas();
+    tampilanOverview();
+
+    /* Bila batas tidak tersedia, langsung tampilkan seluruh titik */
+    if (!adaBatas) {
+      const titik = objekWisata.concat(akomodasi).map(function (d) { return [d.lat, d.lng]; });
+      map.fitBounds(L.latLngBounds(titik), { padding: [80, 80] });
+    }
 
     segarkanSemua();
     geserIndikatorTab();
@@ -1590,6 +2066,12 @@
   function posisikanKanan() {
     if (!el.legend || !el.basemap) return;
 
+    const mapRect = el.map.getBoundingClientRect();
+    const panelRect = el.panel.getBoundingClientRect();
+    const collapsed = el.app.classList.contains("panel-collapsed");
+    /* Sisi kiri area peta yang terlihat (di sebelah kanan panel) */
+    const kiriTampil = collapsed ? mapRect.left : panelRect.right;
+
     /* Kontrol Leaflet di kiri bawah digeser ke kanan panel (desktop)
        atau dipindah ke kiri atas (mobile, di bawah pencarian). */
     const kiriBawah = document.querySelector(".leaflet-bottom.leaflet-left");
@@ -1597,22 +2079,32 @@
       if (isMobile()) {
         kiriBawah.style.left = "";
       } else {
-        const collapsed = el.app.classList.contains("panel-collapsed");
-        const panelKanan = el.panel.getBoundingClientRect().right;
-        kiriBawah.style.left = (collapsed ? 16 : panelKanan + 12) + "px";
+        kiriBawah.style.left = (kiriTampil - mapRect.left + 12) + "px";
       }
     }
 
     if (isMobile()) {
+      el.legend.style.left = "";
       el.legend.style.bottom = "";
       el.legend.style.maxHeight = "";
+      if (el.hintCard) el.hintCard.style.left = "";
+      el.basemap.style.bottom = "";
       return;
     }
+
+    /* Legenda di kiri bawah area peta yang terlihat */
+    el.legend.style.left = (kiriTampil - mapRect.left + 16) + "px";
+    /* Kartu petunjuk di tengah area peta yang terlihat */
+    if (el.hintCard) {
+      el.hintCard.style.left = ((kiriTampil + mapRect.right) / 2 - mapRect.left) + "px";
+    }
+    /* Pemilih peta dasar diberi ruang untuk atribusi Leaflet di bawahnya */
+    el.basemap.style.bottom = "52px";
 
     const tinggiPeta = el.map.clientHeight || window.innerHeight;
     const tinggiPetaDasar = el.basemap.offsetHeight || 88;
     const jarak = 12;
-    const bawah = 16 + tinggiPetaDasar + jarak;
+    const bawah = 52 + tinggiPetaDasar + jarak;
     el.legend.style.bottom = bawah + "px";
     /* Batas tinggi: 45% layar, atau ruang tersisa di bawah kontrol zoom */
     const ruangAtas = tinggiPeta - bawah - 176; /* 176 = ruang kontrol zoom + reset */

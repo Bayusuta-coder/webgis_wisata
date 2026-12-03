@@ -18,6 +18,9 @@ Program Studi Sistem Informasi · Universitas Hindu Indonesia
 | Modul | Keterangan |
 | --- | --- |
 | **Peta latar penuh** | Leaflet 1.9.4 sebagai latar; panel, kontrol, dan legenda melayang di atasnya |
+| **Batas wilayah** | Poligon Kecamatan Abiansemal (OpenStreetMap, statis di `data/abiansemal.geojson`) dengan area luar diredupkan |
+| **State overview** | Saat dibuka hanya batas kecamatan + petunjuk yang tampil; marker muncul saat di-zoom (≥ 14) atau diklik wilayahnya |
+| **Foto lokasi** | Setiap lokasi punya galeri foto pada popup (16:10, badge di atas foto, panah + titik, swipe di mobile) dan lightbox layar penuh; thumbnail di tab Daftar & hasil pencarian |
 | **Panel mengambang** | 380 px (320 px di bawah 1024 px), radius 16 px, bayangan lembut, header berisi logo + judul, dapat dilipat |
 | **Marker pin lokasi** | Objek wisata = teardrop 36×44 dengan ikon kategori (daun / pura / bintang); akomodasi = teardrop 26×32 biru dengan ikon tempat tidur. Ujung pin tepat pada koordinat |
 | **Cluster (Leaflet.markercluster)** | Marker bertumpuk digabung menjadi cluster bulat putih bergaris aksen; klik cluster → zoom masuk mulus. Cluster wisata dan akomodasi dipisah |
@@ -42,15 +45,65 @@ web-gis-abiansemal/
 │   └── style.css       # Token warna, tipografi, komponen, animasi, responsif
 ├── js/
 │   ├── data.js         # SATU-SATUNYA sumber data (9 objek wisata + 18 akomodasi)
-│   └── app.js          # Logika peta, cluster, marker, filter, buffer, CSV
+│   ├── boundary.js     # Batas kecamatan (variabel global, tanpa fetch)
+│   └── app.js          # Logika peta, batas, cluster, marker, filter, buffer, galeri foto, CSV
+├── data/
+│   └── abiansemal.geojson   # Poligon batas Kecamatan Abiansemal (OSM, ODbL)
+├── img/                # Foto lokasi (versi utama 1200 px + thumbnail 400 px)
+├── cek-koordinat.md    # Tabel 27 lokasi + tautan Google Maps untuk pengecekan
+├── .gitignore          # Folder foto asli tidak ikut di-push
 └── README.md
 ```
 
-Tanpa framework, tanpa *build tools*, tanpa `localStorage`, tanpa API key.
+Tanpa framework, tanpa *build tools*, tanpa `localStorage`, tanpa API key, tanpa
+`fetch` untuk data geospasial (batas dimuat lewat `js/boundary.js` sehingga tetap
+jalan saat `index.html` dibuka langsung dari file).
 
 ---
 
-## 3. Cara Menjalankan
+## 3. Batas Wilayah & State Overview
+
+* Sumber: **OpenStreetMap** (Nominatim, relation `20447250`), diunduh sekali lalu
+  disimpan statis di `data/abiansemal.geojson` (26,7 KB) dan `js/boundary.js`.
+* Batas ditampilkan dengan garis 2,5 px warna aksen + isi hijau 12 %; area di luar
+  kecamatan diredupkan dengan poligon topeng (dunia dikurangi batas) opacity 0,55.
+* **MARKER_MIN_ZOOM = 14**: di bawah zoom ini hanya batas + kartu petunjuk yang tampil;
+  di atasnya marker & cluster muncul dengan animasi jatuh bergiliran (stagger 30 ms).
+* Klik pada wilayah di state overview → zoom ke level marker; tombol
+  *Tampilkan semua lokasi* melakukan hal yang sama.
+* Batas diunduh ulang (statis) sehingga aplikasi tetap jalan di Vercel/GitHub Pages
+  maupun saat `index.html` dibuka langsung dari file.
+
+* Sumber: folder `Data Foto Lokasi/` (30 foto) — **diabaikan oleh git** (lihat `.gitignore`).
+* Hasil olah: folder `img/` (60 file, ±5,3 MB) berisi versi utama `wst-001-1.jpg`
+  (maks 1200 px, JPEG kualitas 80, target < 250 KB) dan thumbnail `wst-001-1-thumb.jpg`
+  (lebar 400 px). PNG & WebP dikonversi ke JPG, orientasi EXIF diperbaiki.
+* `js/data.js` memuat properti `foto` pada setiap objek, contoh:
+  ```js
+  foto: ["img/wst-001-1.jpg", "img/wst-001-2.jpg"]
+  ```
+  Lokasi tanpa foto memakai `foto: []`.
+* Pencocokan nama file dibuat otomatis dengan normalisasi (huruf besar/kecil,
+  tanda baca, diakritik, awalan nomor) plus daftar petunjuk Manual.
+* Daftar foto per lokasi + tingkat keyakinan: lihat tabel pada ringkasan pengerjaan
+  dan `cek-koordinat.md` untuk pengecekan titik koordinat.
+
+---
+
+## 4. Foto Lokasi
+
+* Sumber: folder `Data Foto Lokasi/` (30 foto) - **diabaikan oleh git** (lihat `.gitignore`).
+* Hasil olah: folder `img/` (60 file, +/-5,3 MB) berisi versi utama `wst-001-1.jpg`
+  (maks 1200 px, JPEG kualitas 80, target < 250 KB) dan thumbnail `wst-001-1-thumb.jpg`
+  (lebar 400 px). PNG & WebP dikonversi ke JPG, orientasi EXIF diperbaiki.
+* `js/data.js` memuat properti `foto` pada setiap objek, contoh:
+  ```js
+  foto: ["img/wst-001-1.jpg", "img/wst-001-2.jpg"]
+  ```
+  Lokasi tanpa foto memakai `foto: []`.
+* Pencocokan nama file dibuat otomatis dengan normalisasi (huruf besar/kecil,
+  tanda baca, diakritik, awalan nomor) plus daftar petunjuk manual.
+## 5. Cara Menjalankan
 
 ### Opsi A — Klik ganda
 
@@ -69,7 +122,7 @@ Buka `http://localhost:8000`.
 
 ---
 
-## 4. Deploy ke GitHub Pages
+## 6. Deploy ke GitHub Pages
 
 1. Buat repository baru di GitHub.
 2. Unggah isi folder:
@@ -86,7 +139,7 @@ Buka `http://localhost:8000`.
 
 ---
 
-## 5. Sumber Peta
+## 7. Sumber Peta
 
 | Pilihan | Sumber | Atribusi |
 | --- | --- | --- |
@@ -99,7 +152,7 @@ langsung dari `file://` tanpa server. Tidak ada kunci API di dalam kode.
 
 ---
 
-## 6. Metode Analisis
+## 8. Metode Analisis
 
 Jarak dihitung dengan **rumus Haversine** (meter, R = 6.371.000):
 
@@ -116,7 +169,7 @@ Kolom CSV: `ID Akomodasi`, `Nama`, `Jenis`, `Objek Wisata Terdekat`, `Jarak (m)`
 
 ---
 
-## 7. Catatan Teknis
+## 9. Catatan Teknis
 
 * **Data tunggal** — seluruh antarmuka dibangun dari `js/data.js`.
 * **Ikon** — seluruh ikon digambar sebagai SVG inline; tidak ada pustaka ikon eksternal.

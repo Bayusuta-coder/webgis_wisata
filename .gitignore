@@ -1,0 +1,8 @@
+# Foto asli (besar) tidak ikut di-push - sudah diolah ke folder img/
+Data Foto Lokasi/
+foto-asli/
+
+# Berkas sementara
+.foto-hasil.json
+.DS_Store
+Thumbs.db

@@ -14,39 +14,39 @@
    1. OBJEK WISATA (9 titik)
    -------------------------------------------------------------------------- */
 const objekWisata = [
-  { id: "WST-001", nama: "Alas Pala Sangeh", kategori: "Wisata Alam", wilayah: "Desa Sangeh", lat: -8.4815663, lng: 115.2039709 },
-  { id: "WST-002", nama: "Tirta Taman Mumbul dan Pancoran Solas", kategori: "Wisata Religi dan Spiritual", wilayah: "Desa Sangeh", lat: -8.4845299, lng: 115.2101704 },
-  { id: "WST-003", nama: "Taman Beji Griya Waterfall", kategori: "Wisata Religi dan Spiritual", wilayah: "Desa Punggul", lat: -8.5033678, lng: 115.2161727 },
-  { id: "WST-004", nama: "Karang Dalem Water Spring", kategori: "Wisata Alam", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4705162, lng: 115.2385073 },
-  { id: "WST-005", nama: "Pertiwi Jungle Swing dan Cafe", kategori: "Wisata Petualangan dan Rekreasi", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4698941, lng: 115.237516 },
-  { id: "WST-006", nama: "Pertiwi Adventure Bali", kategori: "Wisata Petualangan dan Rekreasi", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4658384, lng: 115.2354071 },
-  { id: "WST-007", nama: "Sky Swing Bali", kategori: "Wisata Petualangan dan Rekreasi", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4610483, lng: 115.2339922 },
-  { id: "WST-008", nama: "Taman Gili Dukuh", kategori: "Wisata Alam", wilayah: "Desa Blahkiuh", lat: -8.5101356, lng: 115.204117 },
-  { id: "WST-009", nama: "Beji Healing", kategori: "Wisata Religi dan Spiritual", wilayah: "Desa Abiansemal Dauh Yeh Cani", lat: -8.5234324, lng: 115.1973538 }
+  { id: "WST-001", nama: "Alas Pala Sangeh", kategori: "Wisata Alam", wilayah: "Desa Sangeh", lat: -8.4815663, lng: 115.2039709, foto: ["img/wst-001-1.jpg"] },
+  { id: "WST-002", nama: "Tirta Taman Mumbul dan Pancoran Solas", kategori: "Wisata Religi dan Spiritual", wilayah: "Desa Sangeh", lat: -8.4845299, lng: 115.2101704, foto: ["img/wst-002-1.jpg", "img/wst-002-2.jpg"] },
+  { id: "WST-003", nama: "Taman Beji Griya Waterfall", kategori: "Wisata Religi dan Spiritual", wilayah: "Desa Punggul", lat: -8.5033678, lng: 115.2161727, foto: ["img/wst-003-1.jpg", "img/wst-003-2.jpg"] },
+  { id: "WST-004", nama: "Karang Dalem Water Spring", kategori: "Wisata Alam", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4705162, lng: 115.2385073, foto: ["img/wst-004-1.jpg"] },
+  { id: "WST-005", nama: "Pertiwi Jungle Swing dan Cafe", kategori: "Wisata Petualangan dan Rekreasi", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4698941, lng: 115.237516, foto: ["img/wst-005-1.jpg", "img/wst-005-2.jpg"] },
+  { id: "WST-006", nama: "Pertiwi Adventure Bali", kategori: "Wisata Petualangan dan Rekreasi", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4658384, lng: 115.2354071, foto: ["img/wst-006-1.jpg"] },
+  { id: "WST-007", nama: "Sky Swing Bali", kategori: "Wisata Petualangan dan Rekreasi", wilayah: "Desa Bongkasa Pertiwi", lat: -8.4610483, lng: 115.2339922, foto: ["img/wst-007-1.jpg"] },
+  { id: "WST-008", nama: "Taman Gili Dukuh", kategori: "Wisata Alam", wilayah: "Desa Blahkiuh", lat: -8.5101356, lng: 115.204117, foto: ["img/wst-008-1.jpg"] },
+  { id: "WST-009", nama: "Beji Healing", kategori: "Wisata Religi dan Spiritual", wilayah: "Desa Abiansemal Dauh Yeh Cani", lat: -8.5234324, lng: 115.1973538, foto: ["img/wst-009-1.jpg"] }
 ];
 
 /* --------------------------------------------------------------------------
    2. AKOMODASI PARIWISATA (18 titik)
    -------------------------------------------------------------------------- */
 const akomodasi = [
-  { id: "AKM-001", nama: "Pondok Sayan Homestay", jenis: "Homestay", wilayah: "Desa Bongkasa", lat: -8.5073172, lng: 115.2304746 },
-  { id: "AKM-002", nama: "Alam Pracetha Bali", jenis: "Hotel", wilayah: "Desa Bongkasa", lat: -8.526817, lng: 115.2275677 },
-  { id: "AKM-003", nama: "Permata Ayung Private Estate", jenis: "Hotel", wilayah: "Desa Bongkasa", lat: -8.5250324, lng: 115.2279964 },
-  { id: "AKM-004", nama: "Amara Giri 1 Villa Gateway", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4598882, lng: 115.2361903 },
-  { id: "AKM-005", nama: "Sunrise Heaven Villa", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4600096, lng: 115.2360917 },
-  { id: "AKM-006", nama: "Pulasari House", jenis: "Guest House", wilayah: "Desa Bongkasa", lat: -8.4610382, lng: 115.2360845 },
-  { id: "AKM-007", nama: "Nandhi Private House Rice Field View", jenis: "Homestay", wilayah: "Desa Bongkasa", lat: -8.4610271, lng: 115.2361873 },
-  { id: "AKM-008", nama: "Glowsa Private Guest House", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4684751, lng: 115.2396448 },
-  { id: "AKM-009", nama: "Nalar House Jungle View", jenis: "Hotel", wilayah: "Desa Bongkasa", lat: -8.4603324, lng: 115.2368881 },
-  { id: "AKM-010", nama: "Sri Laba Villa", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4601158, lng: 115.2326141 },
-  { id: "AKM-011", nama: "Villa Manis 2 Bedroom Private Pool View Jungle", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.460936, lng: 115.2362139 },
-  { id: "AKM-012", nama: "Sangeh Lodge", jenis: "Villa", wilayah: "Desa Sangeh", lat: -8.4942683, lng: 115.2054777 },
-  { id: "AKM-013", nama: "Penet Sangeh Guest House", jenis: "Apartment Rental", wilayah: "Desa Sangeh", lat: -8.4841385, lng: 115.2025911 },
-  { id: "AKM-014", nama: "The Lavana Cahaya Homestay Sangeh", jenis: "Villa", wilayah: "Desa Sangeh", lat: -8.4941922, lng: 115.2029656 },
-  { id: "AKM-015", nama: "The Lanaya Villa", jenis: "Villa", wilayah: "Desa Punggul", lat: -8.5024536, lng: 115.2201165 },
-  { id: "AKM-016", nama: "Pitu A Punggul Village Escape", jenis: "Villa", wilayah: "Desa Punggul", lat: -8.492821, lng: 115.2192599 },
-  { id: "AKM-017", nama: "Griyaku Homestay", jenis: "Guest House", wilayah: "Desa Blahkiuh", lat: -8.5115736, lng: 115.2037509 },
-  { id: "AKM-018", nama: "Karauci Homestay", jenis: "Homestay", wilayah: "Desa Abiansemal Dauh Yeh Cani", lat: -8.5241168, lng: 115.1970772 }
+  { id: "AKM-001", nama: "Pondok Sayan Homestay", jenis: "Homestay", wilayah: "Desa Bongkasa", lat: -8.5073172, lng: 115.2304746, foto: ["img/akm-001-1.jpg"] },
+  { id: "AKM-002", nama: "Alam Pracetha Bali", jenis: "Hotel", wilayah: "Desa Bongkasa", lat: -8.526817, lng: 115.2275677, foto: ["img/akm-002-1.jpg"] },
+  { id: "AKM-003", nama: "Permata Ayung Private Estate", jenis: "Hotel", wilayah: "Desa Bongkasa", lat: -8.5250324, lng: 115.2279964, foto: ["img/akm-003-1.jpg"] },
+  { id: "AKM-004", nama: "Amara Giri 1 Villa Gateway", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4598882, lng: 115.2361903, foto: ["img/akm-004-1.jpg"] },
+  { id: "AKM-005", nama: "Sunrise Heaven Villa", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4600096, lng: 115.2360917, foto: [] },
+  { id: "AKM-006", nama: "Pulasari House", jenis: "Guest House", wilayah: "Desa Bongkasa", lat: -8.4610382, lng: 115.2360845, foto: ["img/akm-006-1.jpg"] },
+  { id: "AKM-007", nama: "Nandhi Private House Rice Field View", jenis: "Homestay", wilayah: "Desa Bongkasa", lat: -8.4610271, lng: 115.2361873, foto: ["img/akm-007-1.jpg"] },
+  { id: "AKM-008", nama: "Glowsa Private Guest House", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4684751, lng: 115.2396448, foto: ["img/akm-008-1.jpg"] },
+  { id: "AKM-009", nama: "Nalar House Jungle View", jenis: "Hotel", wilayah: "Desa Bongkasa", lat: -8.4603324, lng: 115.2368881, foto: ["img/akm-009-1.jpg"] },
+  { id: "AKM-010", nama: "Sri Laba Villa", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.4601158, lng: 115.2326141, foto: ["img/akm-010-1.jpg"] },
+  { id: "AKM-011", nama: "Villa Manis 2 Bedroom Private Pool View Jungle", jenis: "Villa", wilayah: "Desa Bongkasa", lat: -8.460936, lng: 115.2362139, foto: ["img/akm-011-1.jpg"] },
+  { id: "AKM-012", nama: "Sangeh Lodge", jenis: "Villa", wilayah: "Desa Sangeh", lat: -8.4942683, lng: 115.2054777, foto: ["img/akm-012-1.jpg"] },
+  { id: "AKM-013", nama: "Penet Sangeh Guest House", jenis: "Apartment Rental", wilayah: "Desa Sangeh", lat: -8.4841385, lng: 115.2025911, foto: ["img/akm-013-1.jpg"] },
+  { id: "AKM-014", nama: "The Lavana Cahaya Homestay Sangeh", jenis: "Villa", wilayah: "Desa Sangeh", lat: -8.4941922, lng: 115.2029656, foto: ["img/akm-014-1.jpg"] },
+  { id: "AKM-015", nama: "The Lanaya Villa", jenis: "Villa", wilayah: "Desa Punggul", lat: -8.5024536, lng: 115.2201165, foto: ["img/akm-015-1.jpg", "img/akm-015-2.jpg"] },
+  { id: "AKM-016", nama: "Pitu A Punggul Village Escape", jenis: "Villa", wilayah: "Desa Punggul", lat: -8.492821, lng: 115.2192599, foto: ["img/akm-016-1.jpg"] },
+  { id: "AKM-017", nama: "Griyaku Homestay", jenis: "Guest House", wilayah: "Desa Blahkiuh", lat: -8.5115736, lng: 115.2037509, foto: ["img/akm-017-1.jpg"] },
+  { id: "AKM-018", nama: "Karauci Homestay", jenis: "Homestay", wilayah: "Desa Abiansemal Dauh Yeh Cani", lat: -8.5241168, lng: 115.1970772, foto: ["img/akm-018-1.jpg"] }
 ];
 
 /* --------------------------------------------------------------------------
@@ -91,6 +91,7 @@ const INFO_PROYEK = {
     "Analisis buffer memakai rumus Haversine (besar sudut bola, radius bumi 6.371.000 meter).",
     "Filter, daftar lokasi, statistik, dan unduhan CSV dibangun langsung dari js/data.js."
   ],
+  sumberBatas: "Batas administrasi: © OpenStreetMap contributors (ODbL)",
   kelompok: [
     { nama: "Ni Putu Eka Stiariningsih", nim: "2303020084" },
     { nama: "Anak Agung Ngurah Andika Pradnyana", nim: "2303020088" }
